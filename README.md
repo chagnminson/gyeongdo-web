@@ -1,3 +1,3 @@
-# 해질녘 경도 (web)
+# Gyeongdo: Cops & Thieves · 경도: 경찰과 도둑 (web)
 
-The game as a web page. Built from the private project; only the finished files are here.
+The game as a web page. Only the finished files are here.

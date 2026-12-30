@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>해질녘 경도</title>
+<title>Gyeongdo: Cops &amp; Thieves · 경도: 경찰과 도둑</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <!-- added to the iPhone home screen, the game opens without Safari's bars -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="해질녘 경도">
+<meta name="apple-mobile-web-app-title" content="Gyeongdo">
 <style>
   html, body { margin: 0; height: 100%; background: #29244f; overflow: hidden; overscroll-behavior: none; font-family: -apple-system, "Malgun Gothic", sans-serif; color: #fff6e0; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -21,7 +21,7 @@
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
-<div class="cover" id="load"><h1>해질녘 경도</h1><div id="bar"><div id="fill"></div></div><div id="say">불러오는 중… / Loading…</div></div>
+<div class="cover" id="load"><h1>경도: 경찰과 도둑<br><small>Gyeongdo: Cops &amp; Thieves</small></h1><div id="bar"><div id="fill"></div></div><div id="say">불러오는 중… / Loading…</div></div>
 <div class="cover" id="turn"><div>휴대폰을 옆으로 눕혀 주세요<br>Turn your phone sideways</div></div>
 <script>
   // The microphone. The voice package cannot switch it off in a browser, so the game does it here: silent until
@@ -34,7 +34,12 @@
     md.getUserMedia = function (want) {
       return ask(want).then(function (s) { gdMic.none = false; return s; }, function () {
         gdMic.none = true;
-        return new (window.AudioContext || window.webkitAudioContext)().createMediaStreamDestination().stream;
+        // real silence has to flow: with nothing plugged in no packets leave, and the voice server then sends nothing back either
+        var c = new (window.AudioContext || window.webkitAudioContext)(), d = c.createMediaStreamDestination(), o = c.createOscillator(), g = c.createGain();
+        g.gain.value = 0; o.connect(g); g.connect(d); o.start();
+        // a page may only start sound after a touch
+        if (c.state !== 'running') ['pointerdown', 'touchend', 'keydown'].forEach(function (e) { window.addEventListener(e, function () { c.resume(); }, { once: true, capture: true }); });
+        return d.stream;
       }).then(function (s) {
         s.getAudioTracks().forEach(function (t) { t.enabled = gdMic.on; gdMic.tracks.push(t); });
         return s;
@@ -53,7 +58,7 @@
     codeUrl: "Build/Web.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Gyeongdo",
-    productName: "해질녘 경도",
+    productName: "Gyeongdo",
     productVersion: "1.0",
     errorHandler: function (err) { return /pointer ?lock|WrongDocumentError|user gesture/i.test(String(err)); },   // the browser refused to hold the mouse: harmless, try again on the next click
     autoSyncPersistentDataPath: true,   // coins and looks are kept in this browser
