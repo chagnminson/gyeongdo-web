@@ -15,14 +15,14 @@
   .cover h1 { margin: 0; font-size: 34px; color: #ffb066; }
   #bar { width: min(70vw, 360px); height: 14px; border-radius: 7px; background: #463f7a; overflow: hidden; }
   #fill { width: 0; height: 100%; background: #ff9a4a; }
-  #turn { display: none; font-size: 22px; line-height: 1.6; }
-  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+  .cover { box-sizing: border-box; }
+  /* a phone held upright: everything is drawn lying on its side (see lay below) */
+  .side canvas, .side .cover { inset: 0 auto auto 100vw; width: var(--long); height: var(--short); transform-origin: 0 0; transform: rotate(90deg); }
 </style>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div class="cover" id="load"><h1>경도: 경찰과 도둑<br><small>Gyeongdo: Cops &amp; Thieves</small></h1><div id="bar"><div id="fill"></div></div><div id="say">불러오는 중… / Loading…</div></div>
-<div class="cover" id="turn"><div>휴대폰을 옆으로 눕혀 주세요<br>Turn your phone sideways</div></div>
 <script>
   // The microphone. The voice package cannot switch it off in a browser, so the game does it here: silent until
   // the talk button is held. No microphone, or the player said no: a silent one instead, so listening still works.
@@ -51,6 +51,38 @@
   if (/^[A-Za-z0-9]{4,8}$/.test(q.get("room") || "")) args.push("-gd-room", q.get("room"));
   if (q.get("gd")) args = args.concat(q.get("gd").split(" "));
   var phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // Safari does not let a page turn the screen. So on a phone held upright the picture itself lies on its side, and the
+  // engine is told a sideways size and sideways finger places. Turning the phone (rotation lock off) goes back to normal.
+  var canvas = document.getElementById("unity-canvas"), side = false;
+  function lay() {
+    var w = window.innerWidth, h = window.innerHeight;
+    side = phone && h > w;
+    document.documentElement.style.setProperty("--long", h + "px");
+    document.documentElement.style.setProperty("--short", w + "px");
+    document.documentElement.classList.toggle("side", side);
+  }
+  lay();
+  window.addEventListener("resize", lay);
+  window.addEventListener("orientationchange", lay);
+  canvas.getBoundingClientRect = function () {
+    return side ? new DOMRect(0, 0, window.innerHeight, window.innerWidth) : Element.prototype.getBoundingClientRect.call(canvas);
+  };
+  function sidePlace(p) { var x = p.clientY, y = window.innerWidth - p.clientX; return { clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y, offsetX: x, offsetY: y }; }
+  function sideTouches(list) { return Array.from(list, function (t) { return Object.assign(sidePlace(t), { identifier: t.identifier, target: t.target }); }); }
+  function sideEvent(e) {
+    var own = e.touches ? { touches: sideTouches(e.touches), targetTouches: sideTouches(e.targetTouches), changedTouches: sideTouches(e.changedTouches) }
+      : Object.assign(sidePlace(e), { movementX: e.movementY, movementY: -e.movementX });
+    return new Proxy(e, { get: function (o, k) { if (k in own) return own[k]; var v = o[k]; return typeof v === "function" ? v.bind(o) : v; } });
+  }
+  var listen = canvas.addEventListener, unlisten = canvas.removeEventListener, wrapped = new Map();
+  canvas.addEventListener = function (type, f, o) {
+    if (typeof f === "function" && /^(touch|mouse|pointer|wheel|click)/.test(type)) {
+      if (!wrapped.has(f)) wrapped.set(f, function (e) { return f.call(this, side ? sideEvent(e) : e); });
+      return listen.call(canvas, type, wrapped.get(f), o);
+    }
+    return listen.call(canvas, type, f, o);
+  };
+  canvas.removeEventListener = function (type, f, o) { return unlisten.call(canvas, type, wrapped.get(f) || f, o); };
   var config = {
     arguments: args,
     dataUrl: "Build/Web.data.unityweb",
@@ -69,7 +101,7 @@
   js.src = "Build/Web.loader.js";
   js.onerror = function () { failed("download"); };
   js.onload = function () {
-    createUnityInstance(document.getElementById("unity-canvas"), config, function (p) { document.getElementById("fill").style.width = 100 * p + "%"; })
+    createUnityInstance(canvas, config, function (p) { document.getElementById("fill").style.width = 100 * p + "%"; })
       .then(function () { document.getElementById("load").style.display = "none"; }).catch(failed);
   };
   document.body.appendChild(js);
